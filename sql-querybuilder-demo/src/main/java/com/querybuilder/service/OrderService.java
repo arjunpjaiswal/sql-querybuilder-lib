@@ -13,31 +13,29 @@ public class OrderService {
 
     public boolean placeOrder(int userId, int productId, int qty, double unitPrice)
             throws SQLException {
+        if (qty <= 0) throw new IllegalArgumentException("qty must be positive");
         try {
             return transactions.inTransaction(conn -> {
                 QueryExecutor executor = new QueryExecutor(conn);
 
-                var rows = executor.executeQuery(new SelectQueryBuilder()
-                        .select("stock").from("products").where("id = ?")
-                        .build(), productId);
-                if (rows.isEmpty()) throw new SQLException("Product not found: " + productId);
-
-                int stock = ((Number) rows.get(0).get("stock")).intValue();
-                if (stock < qty) throw new SQLException("Insufficient stock");
+                // Check and decrement in one statement. This also locks the row first.
+                int updated = executor.executeUpdate(
+                        "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?",
+                        qty, productId, qty);
+                if (updated == 0) {
+                    throw new SQLException("Product not found or insufficient stock: " + productId);
+                }
 
                 var insert = new InsertQueryBuilder().into("orders")
                         .set("user_id", userId).set("product_id", productId)
                         .set("quantity", qty).set("total_price", unitPrice * qty);
                 executor.executeInsertGetKey(insert.build(), insert.getValues());
-
-                var update = new UpdateQueryBuilder().update("products")
-                        .set("stock", stock - qty).where("id = ?", productId);
-                executor.executeUpdate(update.build(), update.getValues());
                 return true;
             });
         } catch (SQLException e) {
             System.err.println("[TXN] Rolled back: " + e.getMessage());
             return false;
         }
+
     }
 }
