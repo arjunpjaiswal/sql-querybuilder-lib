@@ -21,8 +21,8 @@ public class OrderDAO {
 
     private final QueryExecutor executor;
 
-    public OrderDAO() throws SQLException {
-        this.executor = new QueryExecutor();
+    public OrderDAO(QueryExecutor executor) {
+        this.executor = executor;
     }
 
     // ── CREATE ───────────────────────────────────────────────────────────────

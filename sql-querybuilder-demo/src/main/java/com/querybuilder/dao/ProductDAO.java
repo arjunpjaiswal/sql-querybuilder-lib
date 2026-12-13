@@ -19,8 +19,8 @@ public class ProductDAO {
 
     private final QueryExecutor executor;
 
-    public ProductDAO() throws SQLException {
-        this.executor = new QueryExecutor();
+    public ProductDAO(QueryExecutor executor) {
+        this.executor = executor;
     }
 
     // ── CREATE ───────────────────────────────────────────────────────────────

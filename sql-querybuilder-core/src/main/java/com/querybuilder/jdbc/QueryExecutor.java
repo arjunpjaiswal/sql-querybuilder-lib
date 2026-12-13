@@ -21,8 +21,8 @@ public class QueryExecutor {
 
     private final Connection connection;
 
-    public QueryExecutor() throws SQLException {
-        this.connection = DatabaseConnection.getInstance().getConnection();
+    public QueryExecutor(Connection connection) {
+        this.connection = connection;
     }
 
     /**
