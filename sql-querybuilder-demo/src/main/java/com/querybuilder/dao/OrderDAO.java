@@ -102,10 +102,10 @@ public class OrderDAO {
                 .from("users u")
                 .innerJoin("orders o", "o.user_id = u.id")
                 .groupBy("u.id", "u.name", "u.email")
-                .having("SUM(o.total_price) > " + minLifetimeValue)
+                .having("SUM(o.total_price) > ?" )
                 .orderBy("lifetime_value", "DESC")
                 .limit(limit);
-        return executor.executeQuery(qb.build());
+        return executor.executeQuery(qb.build(),minLifetimeValue);
     }
 
     // ── ORDER COUNT PER USER (LEFT JOIN) ──────────────────────────────────────
