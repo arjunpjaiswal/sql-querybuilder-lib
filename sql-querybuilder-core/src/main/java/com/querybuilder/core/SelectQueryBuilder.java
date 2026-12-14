@@ -119,16 +119,17 @@ public class SelectQueryBuilder implements IQueryBuilder {
     // ── LIMIT / OFFSET ───────────────────────────────────────────────────────
     @Override
     public SelectQueryBuilder limit(int n) {
+        if (n < 0) throw new IllegalArgumentException("limit cannot be negative");
         this.limitVal = n;
         return this;
     }
 
     @Override
     public SelectQueryBuilder offset(int n) {
+        if (n < 0) throw new IllegalArgumentException("offset cannot be negative");
         this.offsetVal = n;
         return this;
     }
-
     // ── BUILD — assembles all state into final SQL string ────────────────────
     @Override
     public String build() {
@@ -150,7 +151,7 @@ public class SelectQueryBuilder implements IQueryBuilder {
             sql.append(" HAVING ").append(havingClause);
         if (!orderByClauses.isEmpty())
             sql.append(" ORDER BY ").append(String.join(", ", orderByClauses));
-        if (limitVal > 0)
+        if (limitVal >= 0)
             sql.append(" LIMIT ").append(limitVal);
         if (offsetVal >= 0)
             sql.append(" OFFSET ").append(offsetVal);
@@ -166,6 +167,8 @@ public class SelectQueryBuilder implements IQueryBuilder {
         if (!havingClause.isEmpty() && groupByCols.isEmpty())
             throw new IllegalStateException(
                 "HAVING requires GROUP BY — call .groupBy(columns) first");
+        if (offsetVal >= 0 && limitVal < 0)
+            throw new IllegalStateException("OFFSET requires LIMIT");
     }
 
     // ── RESET — clears all state so builder can be reused ────────────────────

@@ -260,4 +260,19 @@ class SelectQueryBuilderTest {
         assertFalse(sql.contains("WHERE"));
         assertFalse(sql.contains("LIMIT"));
     }
+    @Test
+    @DisplayName("limit(0) is kept")
+    void testLimitZero() {
+        String sql = builder.select("*").from("users").limit(0).build();
+        assertEquals("SELECT * FROM users LIMIT 0", sql);
+    }
+
+    @Test
+    @DisplayName("Bad pagination is rejected")
+    void testBadPagination() {
+        assertThrows(IllegalArgumentException.class, () -> builder.limit(-1));
+        assertThrows(IllegalArgumentException.class, () -> builder.offset(-1));
+        assertThrows(IllegalStateException.class,
+                () -> builder.from("users").offset(5).build());
+    }
 }
