@@ -24,8 +24,8 @@ public class UserDAO {
 
     private final QueryExecutor executor;
 
-    public UserDAO() throws SQLException {
-        this.executor = new QueryExecutor();
+    public UserDAO(QueryExecutor executor) {
+        this.executor = executor;
     }
 
     // ── CREATE ───────────────────────────────────────────────────────────────

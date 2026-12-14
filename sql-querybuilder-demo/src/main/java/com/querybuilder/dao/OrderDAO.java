@@ -21,8 +21,8 @@ public class OrderDAO {
 
     private final QueryExecutor executor;
 
-    public OrderDAO() throws SQLException {
-        this.executor = new QueryExecutor();
+    public OrderDAO(QueryExecutor executor) {
+        this.executor = executor;
     }
 
     // ── CREATE ───────────────────────────────────────────────────────────────
@@ -102,10 +102,10 @@ public class OrderDAO {
                 .from("users u")
                 .innerJoin("orders o", "o.user_id = u.id")
                 .groupBy("u.id", "u.name", "u.email")
-                .having("SUM(o.total_price) > " + minLifetimeValue)
+                .having("SUM(o.total_price) > ?" )
                 .orderBy("lifetime_value", "DESC")
                 .limit(limit);
-        return executor.executeQuery(qb.build());
+        return executor.executeQuery(qb.build(),minLifetimeValue);
     }
 
     // ── ORDER COUNT PER USER (LEFT JOIN) ──────────────────────────────────────
@@ -154,12 +154,14 @@ public class OrderDAO {
      * Returns a single page of orders (LIMIT + OFFSET pagination).
      */
     public List<Map<String, Object>> findPage(int page, int pageSize) throws SQLException {
+        if (page < 1) throw new IllegalArgumentException("page starts at 1");
         int offset = (page - 1) * pageSize;
         IQueryBuilder qb = new SelectQueryBuilder()
                 .select("o.id", "u.name AS customer", "o.total_price", "o.order_date")
                 .from("orders o")
                 .innerJoin("users u", "u.id = o.user_id")
                 .orderBy("o.order_date", "DESC")
+                .orderBy("o.id", "DESC")
                 .limit(pageSize)
                 .offset(offset);
         return executor.executeQuery(qb.build());

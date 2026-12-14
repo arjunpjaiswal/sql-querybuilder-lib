@@ -25,13 +25,13 @@ public class UpdateQueryBuilder implements IMutationBuilder {
 
     /** Specifies the target table */
     public UpdateQueryBuilder update(String table) {
-        this.table = table;
+        this.table = Identifiers.require(table);
         return this;
     }
 
     /** Adds a SET col = ? clause */
     public UpdateQueryBuilder set(String column, Object value) {
-        setClauses.put(column, value);
+        setClauses.put(Identifiers.require(column), value);
         return this;
     }
 

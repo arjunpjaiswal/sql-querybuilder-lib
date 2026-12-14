@@ -27,13 +27,13 @@ public class InsertQueryBuilder implements IMutationBuilder {
 
     /** Specifies the target table */
     public InsertQueryBuilder into(String table) {
-        this.table = table;
+        this.table = Identifiers.require(table);
         return this;
     }
 
     /** Adds a column-value pair to the INSERT statement */
     public InsertQueryBuilder set(String column, Object value) {
-        columns.put(column, value);
+        columns.put(Identifiers.require(column), value);
         return this;
     }
 

@@ -22,7 +22,7 @@ public class DeleteQueryBuilder implements IMutationBuilder {
 
     /** Specifies the target table */
     public DeleteQueryBuilder from(String table) {
-        this.table = table;
+        this.table = Identifiers.require(table);
         return this;
     }
 
