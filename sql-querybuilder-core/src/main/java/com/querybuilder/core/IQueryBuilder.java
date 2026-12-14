@@ -26,8 +26,7 @@ public interface IQueryBuilder {
     /** AND condition (appended after WHERE or a prior AND) */
     IQueryBuilder and(String condition);
 
-    /** OR condition */
-    IQueryBuilder or(String condition);
+
 
     /** INNER JOIN table ON condition */
     IQueryBuilder innerJoin(String table, String on);
@@ -37,6 +36,8 @@ public interface IQueryBuilder {
 
     /** RIGHT JOIN table ON condition */
     IQueryBuilder rightJoin(String table, String on);
+    /** Adds one group of OR conditions, ANDed with the others */
+    IQueryBuilder whereAny(String... conditions);
 
     /** GROUP BY col1, col2, ... */
     IQueryBuilder groupBy(String... columns);

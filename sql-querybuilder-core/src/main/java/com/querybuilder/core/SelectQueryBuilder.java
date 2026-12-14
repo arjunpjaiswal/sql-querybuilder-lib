@@ -58,21 +58,21 @@ public class SelectQueryBuilder implements IQueryBuilder {
     // ── WHERE / AND / OR ─────────────────────────────────────────────────────
     @Override
     public SelectQueryBuilder where(String condition) {
-        conditions.clear();       // reset any previous conditions
-        conditions.add(condition);
+        conditions.add("(" + condition + ")");
         return this;
     }
 
     @Override
     public SelectQueryBuilder and(String condition) {
-        conditions.add("AND " + condition);
-        return this;
+        return where(condition);
     }
 
     @Override
-    public SelectQueryBuilder or(String condition) {
-        conditions.add("OR " + condition);
-        return this;
+    public SelectQueryBuilder whereAny(String... options) {
+        if (options.length == 0) {
+            throw new IllegalArgumentException("whereAny needs at least one condition");
+        }
+        return where(String.join(" OR ", options));
     }
 
     // ── JOIN ─────────────────────────────────────────────────────────────────
@@ -143,7 +143,7 @@ public class SelectQueryBuilder implements IQueryBuilder {
         if (!joinClauses.isEmpty())
             sql.append(" ").append(String.join(" ", joinClauses));
         if (!conditions.isEmpty())
-            sql.append(" WHERE ").append(String.join(" ", conditions));
+            sql.append(" WHERE ").append(String.join(" AND ", conditions));
         if (!groupByCols.isEmpty())
             sql.append(" GROUP BY ").append(String.join(", ", groupByCols));
         if (!havingClause.isEmpty())

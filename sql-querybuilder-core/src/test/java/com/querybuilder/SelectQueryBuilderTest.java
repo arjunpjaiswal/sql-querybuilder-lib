@@ -58,7 +58,7 @@ class SelectQueryBuilderTest {
     @DisplayName("WHERE single condition")
     void testWhere() {
         String sql = builder.select("*").from("users").where("id = ?").build();
-        assertEquals("SELECT * FROM users WHERE id = ?", sql);
+        assertEquals("SELECT * FROM users WHERE (id = ?)", sql);
     }
 
     @Test
@@ -66,23 +66,32 @@ class SelectQueryBuilderTest {
     void testWhereAnd() {
         String sql = builder.select("*").from("users")
                 .where("age > ?").and("city = ?").build();
-        assertEquals("SELECT * FROM users WHERE age > ? AND city = ?", sql);
+        assertEquals("SELECT * FROM users WHERE (age > ?) AND (city = ?)", sql);
+    }
+
+
+
+    @Test
+    @DisplayName("Multiple where() calls are ANDed")
+    void testMultipleWhere() {
+        String sql = builder.select("*").from("users")
+                .where("age > ?").where("city = ?").build();
+        assertEquals("SELECT * FROM users WHERE (age > ?) AND (city = ?)", sql);
     }
 
     @Test
-    @DisplayName("WHERE ... OR ...")
-    void testWhereOr() {
+    @DisplayName("whereAny() groups OR conditions")
+    void testWhereAny() {
         String sql = builder.select("*").from("users")
-                .where("city = ?").or("city = ?").build();
-        assertEquals("SELECT * FROM users WHERE city = ? OR city = ?", sql);
+                .where("age > ?").whereAny("city = ?", "city = ?").build();
+        assertEquals("SELECT * FROM users WHERE (age > ?) AND (city = ? OR city = ?)", sql);
     }
 
     @Test
-    @DisplayName("WHERE resets on second call")
-    void testWhereResets() {
-        String sql = builder.select("*").from("users")
-                .where("old = ?").where("new = ?").build();
-        assertEquals("SELECT * FROM users WHERE new = ?", sql);
+    @DisplayName("and() works without where()")
+    void testAndWithoutWhere() {
+        String sql = builder.select("*").from("users").and("city = ?").build();
+        assertEquals("SELECT * FROM users WHERE (city = ?)", sql);
     }
 
     // ── JOIN ─────────────────────────────────────────────────────────────────
@@ -230,7 +239,7 @@ class SelectQueryBuilderTest {
         assertTrue(sql.startsWith("SELECT u.name"));
         assertTrue(sql.contains("FROM users u"));
         assertTrue(sql.contains("INNER JOIN orders o ON o.user_id = u.id"));
-        assertTrue(sql.contains("WHERE u.city = ?"));
+        assertTrue(sql.contains("WHERE (u.city = ?)"));
         assertTrue(sql.contains("GROUP BY u.id, u.name"));
         assertTrue(sql.contains("HAVING SUM(o.total_price) > 1000"));
         assertTrue(sql.contains("ORDER BY total DESC"));
