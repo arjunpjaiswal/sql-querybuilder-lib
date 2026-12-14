@@ -275,4 +275,11 @@ class SelectQueryBuilderTest {
         assertThrows(IllegalStateException.class,
                 () -> builder.from("users").offset(5).build());
     }
+    @Test
+    void testValuesFollowSqlOrder() {
+        builder.from("users").groupBy("city")
+                .having("COUNT(*) > ?", 5)
+                .where("age > ?", 18);
+        assertArrayEquals(new Object[]{18, 5}, builder.getValues());
+    }
 }
