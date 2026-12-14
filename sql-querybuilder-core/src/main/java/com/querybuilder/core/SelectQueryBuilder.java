@@ -112,7 +112,7 @@ public class SelectQueryBuilder implements IQueryBuilder {
     public SelectQueryBuilder orderBy(String column, String direction) {
         // Whitelist direction to prevent injection via this field
         String dir = "DESC".equalsIgnoreCase(direction) ? "DESC" : "ASC";
-        orderByClauses.add(column + " " + dir);
+        orderByClauses.add(Identifiers.require(column) + " " + dir);
         return this;
     }
 
