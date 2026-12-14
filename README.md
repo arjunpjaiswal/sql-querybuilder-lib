@@ -2,7 +2,12 @@
 
 [![](https://jitpack.io/v/arjunpjaiswal/sql-querybuilder-lib.svg)](https://jitpack.io/#arjunpjaiswal/sql-querybuilder-lib)
 
-A small fluent SQL builder for Java 17 and MySQL. It generates parameterized SELECT, INSERT, UPDATE and DELETE statements, runs them over plain JDBC, and refuses UPDATE or DELETE without a WHERE clause. No Spring or ORM required.
+A lightweight library for writing SQL over plain JDBC in Java. Build queries with a fluent API instead of joining strings, even when filters are optional.
+
+- Parameterized values through `?`
+- Blocks `UPDATE` and `DELETE` without a `WHERE` clause
+- Transaction helper that rolls back on any error
+- No Spring or ORM needed, but works with `JdbcTemplate`
 
 Built to understand JDBC, transactions and API design. For complex production needs, look at jOOQ or JDBI.
 
@@ -116,18 +121,6 @@ The same SQL and values also work with Spring's `JdbcTemplate`:
 jdbcTemplate.queryForList(query.build(), query.getValues());
 ```
 
-## A concurrency bug this project fixed
-
-The demo's order service used to read the stock, subtract in Java and write it back. With 10 concurrent buyers, all 10 orders could succeed while the stock fell by only 6.
-
-The fix is a single conditional update, run before inserting the order:
-
-```sql
-UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?
-```
-
-`OrderServiceConcurrencyTest` covers it.
-
 ## Safety
 
 - Pass user input only through `?` values.
@@ -160,7 +153,7 @@ Do not use 1.0.0: it shipped with a hardcoded default database password.
 ## Project layout
 
 - `sql-querybuilder-core`: the library
-- `sql-querybuilder-demo`: an e-commerce example using HikariCP
+- `sql-querybuilder-demo`: an example e-commerce app (users, products, orders) that shows how to use the library, including transactional order placement
 
 ## Run the demo
 
