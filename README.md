@@ -6,6 +6,12 @@ A small fluent SQL builder for Java 17 and MySQL. It generates parameterized SEL
 
 Built to understand JDBC, transactions and API design. For complex production needs, look at jOOQ or JDBI.
 
+## Requirements
+
+- Java 17 or later
+- MySQL 8.4 or later (developed against 9.6)
+- Maven or Gradle
+
 ## Install (JitPack)
 
 ```xml
@@ -21,6 +27,17 @@ Built to understand JDBC, transactions and API design. For complex production ne
   <artifactId>sql-querybuilder-core</artifactId>
   <version>2.0.0</version>
 </dependency>
+```
+
+Gradle:
+
+```groovy
+repositories {
+    maven { url 'https://jitpack.io' }
+}
+dependencies {
+    implementation 'com.github.arjunpjaiswal.sql-querybuilder-lib:sql-querybuilder-core:2.0.0'
+}
 ```
 
 The MySQL driver is included transitively. Bring your own connection or connection pool.
@@ -43,6 +60,22 @@ List<Map<String, Object>> rows =
 
 `where()` calls are joined with `AND`. Use `whereAny()` for a bracketed `OR` group of fixed conditions, or `where("city = ? OR role = ?", city, role)` when the group has values.
 
+Joins, grouping and pagination:
+
+```java
+SelectQueryBuilder report = new SelectQueryBuilder()
+        .select("u.name", "SUM(o.total_price) AS total")
+        .from("users u")
+        .innerJoin("orders o", "o.user_id = u.id")
+        .groupBy("u.id", "u.name")
+        .having("SUM(o.total_price) > ?", 5000)
+        .orderBy("total", "DESC")
+        .limit(10)
+        .offset(0);
+```
+
+`offset()` requires `limit()`, and negative values are rejected.
+
 Writes:
 
 ```java
@@ -52,6 +85,19 @@ UpdateQueryBuilder update = new UpdateQueryBuilder()
         .where("id = ?", 1);
 
 executor.executeUpdate(update.build(), update.getValues());
+
+InsertQueryBuilder insert = new InsertQueryBuilder()
+        .into("users")
+        .set("name", "Alice")
+        .set("email", "alice@example.com");
+
+long id = executor.executeInsertGetKey(insert.build(), insert.getValues());
+
+DeleteQueryBuilder delete = new DeleteQueryBuilder()
+        .from("users")
+        .where("id = ?", id);
+
+executor.executeUpdate(delete.build(), delete.getValues());
 ```
 
 Transactions work with any `DataSource`. Any exception rolls everything back:
@@ -95,6 +141,21 @@ UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?
 - Results are returned as `Map<String, Object>`, with no row mapping.
 - No `IN` list helper or batch inserts.
 - Executed SQL is printed to standard output.
+
+## Upgrading from 1.x
+
+Version 2.0.0 has breaking changes:
+
+| 1.x | 2.0.0 |
+|---|---|
+| `DatabaseConnection` singleton, configured by system properties | Pass your own `Connection` to `QueryExecutor` |
+| `TransactionManager.placeOrder()` | `Transactions.inTransaction()` with any `DataSource` |
+| `or()` | `whereAny()`, or `OR` inside one `where()` condition |
+| A second `where()` replaced the first (SELECT) | Conditions are joined with `AND` |
+| `limit(0)` was ignored | Returns no rows |
+| Any table or column name accepted in writes and `orderBy()` | Unsafe names throw `IllegalArgumentException` |
+
+Do not use 1.0.0: it shipped with a hardcoded default database password.
 
 ## Project layout
 
