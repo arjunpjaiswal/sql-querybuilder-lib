@@ -1,217 +1,190 @@
 # SQL QueryBuilder
 
-A fluent SQL query builder implementing the **Builder Design Pattern**, full **JDBC** integration, **CRUD** operations, **Joins**, **Aggregations**, and **SOLID principles** throughout.
+[![](https://jitpack.io/v/arjunpjaiswal/sql-querybuilder-lib.svg)](https://jitpack.io/#arjunpjaiswal/sql-querybuilder-lib)
 
-## Project Structure
+A lightweight library for writing SQL over plain JDBC in Java. Build queries with a fluent API instead of joining strings, even when filters are optional.
 
-```
-sql-querybuilder/
-├── pom.xml                          ← Maven build (Java 17, MySQL connector, JUnit 5)
-├── schema.sql                       ← MySQL schema setup — run this first
-├── README.md
-├── src/main/java/com/querybuilder/
-│   ├── core/                        ← Builder layer
-│   │   ├── IQueryBuilder.java       ← SELECT builder interface
-│   │   ├── IMutationBuilder.java    ← INSERT/UPDATE/DELETE interface
-│   │   ├── SelectQueryBuilder.java  ← Concrete SELECT builder
-│   │   ├── InsertQueryBuilder.java  ← Concrete INSERT builder
-│   │   ├── UpdateQueryBuilder.java  ← Concrete UPDATE builder
-│   │   └── DeleteQueryBuilder.java  ← Concrete DELETE builder
-│   ├── jdbc/                        ← JDBC layer
-│   │   ├── DatabaseConnection.java  ← Singleton connection manager
-│   │   └── QueryExecutor.java       ← SQL execution engine (PreparedStatement)
-│   ├── model/                       ← Plain Java Objects (POJOs)
-│   │   ├── User.java
-│   │   ├── Product.java
-│   │   └── Order.java
-│   ├── dao/                         ← Data Access Object layer
-│   │   ├── UserDAO.java
-│   │   ├── ProductDAO.java
-│   │   └── OrderDAO.java
-│   └── Main.java                    ← Full demo entry point
-└── src/test/java/com/querybuilder/
-    ├── SelectQueryBuilderTest.java  ← 25 tests for SELECT builder
-    └── MutationBuilderTest.java     ← 7 tests for INSERT/UPDATE/DELETE builders
-```
+- Parameterized values through `?`
+- Blocks `UPDATE` and `DELETE` without a `WHERE` clause
+- Transaction helper that rolls back on any error
+- No Spring or ORM needed, but works with `JdbcTemplate`
 
-## Quick Start
+Built to understand JDBC, transactions and API design. For complex production needs, look at jOOQ or JDBI.
 
-### 1. Set up the database
-```bash
-mysql -u root -p < schema.sql
+## Requirements
+
+- Java 17 or later
+- MySQL 8.4 or later (developed against 9.6)
+- Maven or Gradle
+
+## Install (JitPack)
+
+```xml
+<repositories>
+  <repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+  </repository>
+</repositories>
+
+<dependency>
+  <groupId>com.github.arjunpjaiswal.sql-querybuilder-lib</groupId>
+  <artifactId>sql-querybuilder-core</artifactId>
+  <version>2.0.1</version>
+</dependency>
 ```
 
-### 2. Build the project
-```bash
-mvn package
+Gradle:
+
+```groovy
+repositories {
+    maven { url 'https://jitpack.io' }
+}
+dependencies {
+    implementation 'com.github.arjunpjaiswal.sql-querybuilder-lib:sql-querybuilder-core:2.0.1'
+}
 ```
 
-### 3. Run unit tests (no database needed)
-```bash
-mvn test
-```
+The MySQL driver is included transitively. Bring your own connection or connection pool.
 
-### 4. Run the demo
-```bash
-java -jar target/sql-querybuilder-1.0.0-jar-with-dependencies.jar
-```
+## Usage
 
-If your MySQL password is not set in `DatabaseConnection.java`, override it:
-```bash
-java -Ddb.password=yourpassword -jar target/sql-querybuilder-1.0.0-jar-with-dependencies.jar
-```
-
-## What the demo covers
-
-| # | Section | Concepts |
-|---|---------|----------|
-| 1 | INSERT users | InsertQueryBuilder, executeInsertGetKey, auto-generated PKs |
-| 2 | INSERT products | Same pattern on a different table |
-| 3 | SELECT all users | SelectQueryBuilder, ORDER BY |
-| 4a | SELECT by id | WHERE with single condition |
-| 4b | SELECT by city | WHERE with string parameter |
-| 4c | SELECT by age range | WHERE + AND chaining |
-| 4d | Search by name | LIKE with % wildcards |
-| 5 | UPDATE user | UpdateQueryBuilder, value binding order |
-| 6 | INNER JOIN orders | Multi-table query, table aliases |
-| 7 | LEFT JOIN order count | All users including those with 0 orders |
-| 8 | Triple JOIN | Three tables joined, category + date filter |
-| 9 | GROUP BY + HAVING | Top spenders report, aggregation |
-| 10 | Pagination | LIMIT + OFFSET |
-| 11 | SELECT DISTINCT | Unique city values |
-| 12 | Revenue by category | COUNT, SUM, AVG, MAX aggregations |
-| 13 | Subquery | Builder composition, nested SELECT |
-| 14 | Builder reset and reuse | reset() clears all state |
-| 15 | Safety — UPDATE | IllegalStateException without WHERE |
-| 16 | Safety — DELETE | IllegalStateException without WHERE |
-| 17 | DELETE + count | DeleteQueryBuilder, UserDAO.count() |
-
-## Builder Usage Examples
-
-### SELECT
 ```java
-String sql = new SelectQueryBuilder()
-    .select("id", "name", "email")
-    .from("users")
-    .where("age > ?")
-    .and("city = ?")
-    .orderBy("name", "ASC")
-    .limit(10)
-    .build();
-
-List<Map<String, Object>> rows = executor.executeQuery(sql, 18, "Mumbai");
+import com.querybuilder.core.*;
+import com.querybuilder.jdbc.*;
 ```
 
-### SELECT with JOIN + GROUP BY + HAVING
+Query with optional filters:
+
 ```java
-String sql = new SelectQueryBuilder()
-    .select("u.name", "SUM(o.total_price) AS lifetime_value")
-    .from("users u")
-    .innerJoin("orders o", "o.user_id = u.id")
-    .groupBy("u.id", "u.name")
-    .having("SUM(o.total_price) > 5000")
-    .orderBy("lifetime_value", "DESC")
-    .limit(10)
-    .build();
+SelectQueryBuilder query = new SelectQueryBuilder()
+        .select("id", "name")
+        .from("users");
+
+if (city != null)   query.where("city = ?", city);
+if (minAge != null) query.where("age >= ?", minAge);
+
+List<Map<String, Object>> rows =
+        new QueryExecutor(connection).executeQuery(query.build(), query.getValues());
 ```
 
-### INSERT
+`where()` calls are joined with `AND`. Use `whereAny()` for a bracketed `OR` group of fixed conditions, or `where("city = ? OR role = ?", city, role)` when the group has values.
+
+Joins, grouping and pagination:
+
 ```java
-InsertQueryBuilder qb = new InsertQueryBuilder()
-    .into("users")
-    .set("name",  "Alice")
-    .set("email", "alice@example.com")
-    .set("age",   28);
-
-long newId = executor.executeInsertGetKey(qb.build(), qb.getValues());
+SelectQueryBuilder report = new SelectQueryBuilder()
+        .select("u.name", "SUM(o.total_price) AS total")
+        .from("users u")
+        .innerJoin("orders o", "o.user_id = u.id")
+        .groupBy("u.id", "u.name")
+        .having("SUM(o.total_price) > ?", 5000)
+        .orderBy("total", "DESC")
+        .limit(10)
+        .offset(0);
 ```
 
-### UPDATE
+`offset()` requires `limit()`, and negative values are rejected.
+
+Writes:
+
 ```java
-UpdateQueryBuilder qb = new UpdateQueryBuilder()
-    .update("users")
-    .set("city", "Delhi")
-    .where("id = ?", 1);
+QueryExecutor executor = new QueryExecutor(connection);
 
-int rows = executor.executeUpdate(qb.build(), qb.getValues());
+UpdateQueryBuilder update = new UpdateQueryBuilder()
+        .update("users")
+        .set("city", "Delhi")
+        .where("id = ?", 1);
+
+executor.executeUpdate(update.build(), update.getValues());
+
+InsertQueryBuilder insert = new InsertQueryBuilder()
+        .into("users")
+        .set("name", "Alice")
+        .set("email", "alice@example.com");
+
+long id = executor.executeInsertGetKey(insert.build(), insert.getValues());
+
+DeleteQueryBuilder delete = new DeleteQueryBuilder()
+        .from("users")
+        .where("id = ?", id);
+
+executor.executeUpdate(delete.build(), delete.getValues());
 ```
 
-### DELETE
+In `UPDATE` and `DELETE`, each `where()` takes exactly one value. Call it again to add another condition with `AND`.
+
+Transactions work with any `DataSource`. Any exception rolls everything back:
+
 ```java
-DeleteQueryBuilder qb = new DeleteQueryBuilder()
-    .from("users")
-    .where("id = ?", 5);
-
-int rows = executor.executeUpdate(qb.build(), qb.getValues());
+new Transactions(dataSource).inTransaction(connection -> {
+    QueryExecutor executor = new QueryExecutor(connection);
+    // every statement here shares one transaction
+    return null;
+});
 ```
 
-### Builder reset and reuse
+The same SQL and values also work with Spring's `JdbcTemplate`:
+
 ```java
-SelectQueryBuilder b = new SelectQueryBuilder();
-
-String q1 = b.select("name").from("users").where("city = ?").build();
-b.reset();
-
-String q2 = b.select("COUNT(*)").from("orders").build();
+jdbcTemplate.queryForList(query.build(), query.getValues());
 ```
 
-### Using the DAO layer
-```java
-UserDAO userDAO = new UserDAO();
+## Safety
 
-// Create
-long id = userDAO.create(new User("Alice", "alice@x.com", 28, "Mumbai"));
+- Pass user input only through `?` values.
+- **Never** put user input into `select()`, `from()`, joins, `groupBy()` or condition strings. They are inserted into the SQL as written.
+- Table and column names in INSERT, UPDATE, DELETE and `orderBy()` are checked for a safe format. If users choose a column, check it against your own allow-list too.
 
-// Read
-Map<String, Object> user  = userDAO.findById(1);
-List<...>           users = userDAO.findByCity("Mumbai");
-List<...>           range = userDAO.findByAgeRange(20, 35);
-List<...>           found = userDAO.searchByName("ali");   // LIKE %ali%
+## Limitations
 
-// Update
-userDAO.update(new User(1, "Alice", "alice@x.com", 29, "Pune"));
+- Built and tested for MySQL only.
+- Deeply nested conditions are awkward to express.
+- Results are returned as `Map<String, Object>`, with no row mapping.
+- No `IN` list helper or batch inserts.
+- Calling `having()` again replaces the earlier condition, while `where()` adds to it.
+- Executed SQL is printed to standard output.
 
-// Delete
-userDAO.delete(1);
-```
+## Project layout
 
-## Unit Tests
+- `sql-querybuilder-core`: the library
+- `sql-querybuilder-demo`: an example e-commerce app (users, products, orders) that shows how to use the library, including transactional order placement
 
-32 tests verify all builder logic without requiring a database connection.
+## Run the demo
+
+**Warning:** the demo deletes all rows in `users`, `orders` and `products` in the database it connects to.
+
+1. Clone the repository:
 
 ```bash
-mvn test
+git clone https://github.com/arjunpjaiswal/sql-querybuilder-lib.git
+cd sql-querybuilder-lib
 ```
 
+2. Run `sql-querybuilder-demo/schema.sql` in MySQL.
+3. Build and run:
+
+```bash
+mvn clean install
+java "-Ddb.password=yourpassword" -jar sql-querybuilder-demo/target/sql-querybuilder-demo-2.0.1-jar-with-dependencies.jar
 ```
-Tests run: 32, Failures: 0, Errors: 0
-BUILD SUCCESS
+
+`db.url` and `db.user` can be overridden the same way.
+
+## Tests
+
+`mvn test` runs the builder tests without a database.
+
+The transaction and concurrency tests need a separate database named `querybuilder_test` with the same tables (run `sql-querybuilder-demo/schema_test.sql` once to create it). They delete its data, and run only when a password is given:
+
+```bash
+mvn clean install "-Ddb.password=yourpassword"
 ```
 
-Tests cover: SELECT, WHERE, AND, OR, JOIN, GROUP BY, HAVING, ORDER BY, LIMIT, OFFSET,
-DISTINCT, reset(), INSERT values order, UPDATE values order, safety guards on UPDATE
-and DELETE without WHERE, and IMutationBuilder interface assignability.
+## Changelog
 
-## SOLID Principles Applied
+See [CHANGELOG.md](CHANGELOG.md). If you are on 2.0.0 or earlier, upgrade to 2.0.1.
 
-| Principle | Where |
-|-----------|-------|
-| **S** Single Responsibility | Each class has one job — build SQL, execute SQL, manage connection, or handle one entity's CRUD |
-| **O** Open/Closed | Add new builders or DAOs without modifying existing ones |
-| **L** Liskov Substitution | `SelectQueryBuilder` works anywhere `IQueryBuilder` is expected |
-| **I** Interface Segregation | `IQueryBuilder` (SELECT only) is separate from `IMutationBuilder` (CUD only) |
-| **D** Dependency Inversion | DAOs depend on builder interfaces, not concrete classes; `QueryExecutor` depends on `java.sql.Connection` interface |
+## License
 
-## Security
-
-All values are bound via `PreparedStatement` `?` placeholders — never string-concatenated.
-`UpdateQueryBuilder` and `DeleteQueryBuilder` throw `IllegalStateException` if called
-without a `WHERE` clause, preventing accidental full-table updates or deletes.
-
-## Tech Stack
-
-- Java 17
-- JDBC (java.sql)
-- MySQL 8.x
-- Maven
-- JUnit 5
+MIT. See [LICENSE](LICENSE).
