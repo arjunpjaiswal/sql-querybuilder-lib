@@ -43,11 +43,10 @@ public class UpdateQueryBuilder implements IMutationBuilder {
      * @param value     the value bound to the ? placeholder
      */
     public UpdateQueryBuilder where(String condition, Object value) {
-        conditions.add(condition);
+        conditions.add("(" + condition + ")");
         condValues.add(value);
         return this;
     }
-
     @Override
     public String build() {
         if (table == null || table.isBlank())

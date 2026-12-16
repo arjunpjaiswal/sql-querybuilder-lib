@@ -34,7 +34,7 @@ public class DeleteQueryBuilder implements IMutationBuilder {
      * @param value     the value bound to the ? placeholder
      */
     public DeleteQueryBuilder where(String condition, Object value) {
-        conditions.add(condition);
+        conditions.add("(" + condition + ")");
         condValues.add(value);
         return this;
     }

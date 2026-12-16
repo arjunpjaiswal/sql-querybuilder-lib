@@ -94,7 +94,7 @@ class MutationBuilderTest {
                     .where("id = ?", 1);
 
             assertEquals(
-                "UPDATE users SET city = ?, age = ? WHERE id = ?",
+                    "UPDATE users SET city = ?, age = ? WHERE (id = ?)",
                 qb.build());
         }
 
@@ -124,7 +124,7 @@ class MutationBuilderTest {
                     .where("age > ?", 18);
 
             String sql = qb.build();
-            assertTrue(sql.contains("WHERE id = ? AND age > ?"));
+            assertTrue(sql.contains("WHERE (id = ?) AND (age > ?)"));
 
             Object[] vals = qb.getValues();
             assertEquals("Pune", vals[0]);
@@ -161,6 +161,18 @@ class MutationBuilderTest {
                         .where("id = ?", 1)
                         .build());
         }
+        @Test
+        @DisplayName("OR inside one where() stays grouped")
+        void testOrConditionIsGrouped() {
+            UpdateQueryBuilder qb = new UpdateQueryBuilder()
+                    .update("users").set("age", 30)
+                    .where("city = ? OR city IS NULL", "Delhi")
+                    .where("id = ?", 5);
+
+            assertEquals(
+                    "UPDATE users SET age = ? WHERE (city = ? OR city IS NULL) AND (id = ?)",
+                    qb.build());
+        }
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -178,7 +190,7 @@ class MutationBuilderTest {
                     .from("users")
                     .where("id = ?", 5);
 
-            assertEquals("DELETE FROM users WHERE id = ?", qb.build());
+            assertEquals("DELETE FROM users WHERE (id = ?)", qb.build());
         }
 
         @Test
@@ -201,7 +213,7 @@ class MutationBuilderTest {
                     .where("user_id = ?",  1)
                     .where("status = ?",   "cancelled");
 
-            assertTrue(qb.build().contains("WHERE user_id = ? AND status = ?"));
+            assertTrue(qb.build().contains("WHERE (user_id = ?) AND (status = ?)"));
 
             Object[] vals = qb.getValues();
             assertEquals(2,           vals.length);
@@ -230,6 +242,18 @@ class MutationBuilderTest {
                     .from("users").where("id = ?", 1);
             qb.reset();
             assertThrows(IllegalStateException.class, qb::build);
+        }
+        @Test
+        @DisplayName("OR inside one where() stays grouped")
+        void testOrConditionIsGrouped() {
+            DeleteQueryBuilder qb = new DeleteQueryBuilder()
+                    .from("users")
+                    .where("city = ? OR city IS NULL", "Delhi")
+                    .where("id = ?", 5);
+
+            assertEquals(
+                    "DELETE FROM users WHERE (city = ? OR city IS NULL) AND (id = ?)",
+                    qb.build());
         }
     }
 
